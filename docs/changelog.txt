@@ -8,6 +8,7 @@ FastSMRW changelog
 - Fixed: scheduling a post no longer plays the error sound as if it had failed.
 - Fixed: from a remote instance's timeline, opening a post's thread, the author's timeline or profile, their followers, or who favourited or boosted a post now works, instead of showing an empty timeline or a profile with only "@".
 - The invisible interface can now use global shortcuts in X11 sessions without direct keyboard access.
+- Fixed: on Linux X11, invisible interface shortcuts no longer make your screen reader announce the current window again over what FastSMRW says.
 - Fixed: on Linux, moving between timelines is now instant instead of sluggish, and a new post arriving no longer makes Orca re-read the post you're on.
 - Fixed: on Linux, windows opened from the invisible interface (Options, Post Info and so on) now take focus right away instead of opening behind the app you were in.
 - New: on Linux, media now plays through FastPlay's engine like on Windows and Mac, so far more audio formats play, YouTube links play too, P tells you where you are, and the player no longer blocks the main window.

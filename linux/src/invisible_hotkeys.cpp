@@ -12,7 +12,7 @@
 #include <glib.h>
 #include <gdk/gdkx.h>
 #include <gtk/gtk.h>
-#include <X11/XKBlib.h>
+#include <X11/extensions/XInput2.h>
 
 namespace fastsmgtk {
 
@@ -172,7 +172,8 @@ bool InvisibleHotkeys::start(std::unordered_map<std::string, std::string> bindin
             denied = true;
     }
     if (fds_.empty()) {
-        if (start_x11(bindings)) {
+        if (start_x11()) {
+            bindings_ = std::move(bindings);
             on_action_ = std::move(on_action);
             running_.store(true);
             return true;
@@ -213,109 +214,98 @@ void InvisibleHotkeys::stop() {
     }
 }
 
-bool InvisibleHotkeys::start_x11(
-    const std::unordered_map<std::string, std::string>& bindings) {
+std::string InvisibleHotkeys::KeyState::combo(unsigned linux_code, int value) {
+    const bool down = value != 0; // 1 press, 2 repeat
+    switch (linux_code) {
+    case KEY_LEFTCTRL: case KEY_RIGHTCTRL: ctrl = down; return {};
+    case KEY_LEFTALT: case KEY_RIGHTALT: alt = down; return {};
+    case KEY_LEFTSHIFT: case KEY_RIGHTSHIFT: shift = down; return {};
+    case KEY_LEFTMETA: case KEY_RIGHTMETA: win = down; return {};
+    default:
+        break;
+    }
+    if (value != 1)
+        return {}; // fire on the initial press only
+    const char* name = key_name(linux_code);
+    if (!name)
+        return {};
+    std::string combo;
+    if (ctrl)
+        combo += "control+";
+    if (alt)
+        combo += "alt+";
+    if (shift)
+        combo += "shift+";
+    if (win)
+        combo += "win+";
+    return combo + name;
+}
+
+// Raw key events watch the keyboard without grabbing it. A grab (XGrabKey)
+// moves keyboard focus away from the active window for every press, so screen
+// readers announce that window again over FastSMRW's own speech.
+bool InvisibleHotkeys::start_x11() {
     auto* display = gdk_display_get_default();
     if (!GDK_IS_X11_DISPLAY(display))
         return false;
-
     auto* xdisplay = gdk_x11_display_get_xdisplay(display);
-    auto* root = gdk_get_default_root_window();
-    const auto xid = gdk_x11_window_get_xid(root);
-    const unsigned alt = XkbKeysymToModifiers(xdisplay, XK_Alt_L) |
-                         XkbKeysymToModifiers(xdisplay, XK_Alt_R);
-    const unsigned super = XkbKeysymToModifiers(xdisplay, XK_Super_L) |
-                           XkbKeysymToModifiers(xdisplay, XK_Super_R);
-    x11_locks_ = LockMask | XkbKeysymToModifiers(xdisplay, XK_Num_Lock) |
-                 XkbKeysymToModifiers(xdisplay, XK_Scroll_Lock);
-
-    for (const auto& [combo, action] : bindings) {
-        const auto split = combo.rfind('+');
-        if (split == std::string::npos)
-            continue;
-        unsigned modifiers = 0;
-        std::istringstream tokens(combo.substr(0, split));
-        for (std::string token; std::getline(tokens, token, '+');) {
-            if (token == "control") modifiers |= ControlMask;
-            else if (token == "shift") modifiers |= ShiftMask;
-            else if (token == "alt" && alt) modifiers |= alt;
-            else if (token == "win" && super) modifiers |= super;
-            else { modifiers = 0; break; }
-        }
-        // Never take over ordinary typing in another window.
-        if (!(modifiers & (ControlMask | alt | super)))
-            continue;
-
-        const auto name = combo.substr(split + 1);
-        for (unsigned code = 1; code + 8 <= 255; ++code) {
-            const char* known = key_name(code);
-            if (!known || name != known)
-                continue;
-            // Xorg evdev and Xvfb use the Linux keycode plus eight.
-            const unsigned key = code + 8;
-            const unsigned id = (modifiers << 8) | key;
-            if (x11_actions_.contains(id))
-                break;
-            gdk_x11_display_error_trap_push(display);
-            for (unsigned locks = x11_locks_;; locks = (locks - 1) & x11_locks_) {
-                XGrabKey(xdisplay, key, modifiers | locks, xid, False,
-                         GrabModeAsync, GrabModeAsync);
-                if (!locks) break;
-            }
-            if (gdk_x11_display_error_trap_pop(display) == 0) {
-                x11_actions_.emplace(id, action);
-            } else {
-                for (unsigned locks = x11_locks_;; locks = (locks - 1) & x11_locks_) {
-                    XUngrabKey(xdisplay, key, modifiers | locks, xid);
-                    if (!locks) break;
-                }
-                g_warning("FastSMRW could not register X11 shortcut %s", combo.c_str());
-            }
-            break;
-        }
-    }
-    if (x11_actions_.empty())
+    int opcode = 0, event = 0, error = 0;
+    if (!XQueryExtension(xdisplay, "XInputExtension", &opcode, &event, &error))
         return false;
-    x11_root_ = root;
-    gdk_window_add_filter(root, filter_x11, this);
+    unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
+    XISetMask(bits, XI_RawKeyPress);
+    XISetMask(bits, XI_RawKeyRelease);
+    XIEventMask mask{XIAllMasterDevices, sizeof(bits), bits};
+    gdk_x11_display_error_trap_push(display);
+    XISelectEvents(xdisplay, gdk_x11_window_get_xid(gdk_get_default_root_window()), &mask, 1);
+    if (gdk_x11_display_error_trap_pop(display) != 0)
+        return false;
+    x11_opcode_ = opcode;
+    x11_keys_ = {};
+    x11_down_.reset();
+    // Raw events have no GDK window, so only a display-wide filter sees them.
+    gdk_window_add_filter(nullptr, filter_x11, this);
     return true;
 }
 
 void InvisibleHotkeys::stop_x11() {
-    if (!x11_root_)
+    if (x11_opcode_ < 0)
         return;
-    gdk_window_remove_filter(x11_root_, filter_x11, this);
-    auto* display = gdk_x11_display_get_xdisplay(gdk_window_get_display(x11_root_));
-    const auto root = gdk_x11_window_get_xid(x11_root_);
-    for (const auto& [id, action] : x11_actions_) {
-        for (unsigned locks = x11_locks_;; locks = (locks - 1) & x11_locks_) {
-            XUngrabKey(display, id & 255, (id >> 8) | locks, root);
-            if (!locks) break;
-        }
-    }
-    XFlush(display);
-    x11_actions_.clear();
-    x11_root_ = nullptr;
+    gdk_window_remove_filter(nullptr, filter_x11, this);
+    auto* display = gdk_display_get_default();
+    auto* xdisplay = gdk_x11_display_get_xdisplay(display);
+    unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
+    XIEventMask mask{XIAllMasterDevices, sizeof(bits), bits};
+    gdk_x11_display_error_trap_push(display);
+    XISelectEvents(xdisplay, gdk_x11_window_get_xid(gdk_get_default_root_window()), &mask, 1);
+    XFlush(xdisplay);
+    gdk_x11_display_error_trap_pop_ignored(display);
+    x11_opcode_ = -1;
 }
 
 GdkFilterReturn InvisibleHotkeys::filter_x11(GdkXEvent* event, GdkEvent*, gpointer data) {
     auto* self = static_cast<InvisibleHotkeys*>(data);
-    const auto* xevent = static_cast<const XEvent*>(event);
-    if (xevent->type != KeyPress)
+    const auto& cookie = static_cast<const XEvent*>(event)->xcookie;
+    if (cookie.type != GenericEvent || cookie.extension != self->x11_opcode_ || !cookie.data ||
+        (cookie.evtype != XI_RawKeyPress && cookie.evtype != XI_RawKeyRelease))
         return GDK_FILTER_CONTINUE;
-    const auto& key = xevent->xkey;
-    const unsigned mods = (key.state & 255) & ~self->x11_locks_;
-    const auto match = self->x11_actions_.find((mods << 8) | key.keycode);
-    if (match == self->x11_actions_.end())
+    const unsigned key = static_cast<const XIRawEvent*>(cookie.data)->detail;
+    if (key < 8 || key > 255)
         return GDK_FILTER_CONTINUE;
-    const auto action = match->second;
-    arm_focus_for_new_windows();
-    self->on_action_(action);
-    return GDK_FILTER_REMOVE;
+    const bool press = cookie.evtype == XI_RawKeyPress;
+    const int value = press ? (self->x11_down_[key] ? 2 : 1) : 0;
+    self->x11_down_[key] = press;
+    // Xorg evdev and Xvfb use the Linux keycode plus eight.
+    const auto it = self->bindings_.find(self->x11_keys_.combo(key - 8, value));
+    if (it != self->bindings_.end()) {
+        arm_focus_for_new_windows();
+        self->on_action_(it->second);
+    }
+    return GDK_FILTER_CONTINUE; // the key still reaches the active app, as with evdev
 }
 
 void InvisibleHotkeys::run() {
-    bool ctrl = false, alt = false, shift = false, win = false;
+    KeyState keys;
     std::vector<pollfd> pfds;
     for (int fd : fds_)
         pfds.push_back({fd, POLLIN, 0});
@@ -331,31 +321,7 @@ void InvisibleHotkeys::run() {
             while (::read(pfds[i].fd, &ev, sizeof(ev)) == sizeof(ev)) {
                 if (ev.type != EV_KEY)
                     continue;
-                const bool down = ev.value != 0; // 1 press, 2 repeat
-                switch (ev.code) {
-                case KEY_LEFTCTRL: case KEY_RIGHTCTRL: ctrl = down; continue;
-                case KEY_LEFTALT: case KEY_RIGHTALT: alt = down; continue;
-                case KEY_LEFTSHIFT: case KEY_RIGHTSHIFT: shift = down; continue;
-                case KEY_LEFTMETA: case KEY_RIGHTMETA: win = down; continue;
-                default:
-                    break;
-                }
-                if (ev.value != 1)
-                    continue; // fire on the initial press only
-                const char* name = key_name(ev.code);
-                if (!name)
-                    continue;
-                std::string combo;
-                if (ctrl)
-                    combo += "control+";
-                if (alt)
-                    combo += "alt+";
-                if (shift)
-                    combo += "shift+";
-                if (win)
-                    combo += "win+";
-                combo += name;
-                const auto it = bindings_.find(combo);
+                const auto it = bindings_.find(keys.combo(ev.code, ev.value));
                 if (it == bindings_.end())
                     continue;
                 struct Fire {
