@@ -2,6 +2,7 @@
 
 #include <gdk/gdk.h>
 #include <atomic>
+#include <bitset>
 #include <functional>
 #include <string>
 #include <thread>
@@ -10,7 +11,8 @@
 
 namespace fastsmgtk {
 
-// Global shortcuts via evdev, with X11 grabs when evdev is unavailable.
+// Global shortcuts via evdev, with X11 raw key events when evdev is unavailable.
+// Neither takes keyboard focus from the active app, so its window stays active.
 class InvisibleHotkeys {
 public:
     using ActionFn = std::function<void(const std::string& action)>; // main thread
@@ -26,13 +28,20 @@ public:
     bool running() const { return running_.load(); }
 
 private:
+    // Modifier state; combo() gives the canonical keystring for a key's initial
+    // press (value 1), or "" for releases (0), repeats (2) and unknown keys.
+    struct KeyState {
+        bool ctrl = false, alt = false, shift = false, win = false;
+        std::string combo(unsigned linux_code, int value);
+    };
+
     void run();
-    bool start_x11(const std::unordered_map<std::string, std::string>& bindings);
+    bool start_x11();
     void stop_x11();
     static GdkFilterReturn filter_x11(GdkXEvent* event, GdkEvent*, gpointer data);
-    GdkWindow* x11_root_ = nullptr;
-    unsigned x11_locks_ = 0;
-    std::unordered_map<unsigned, std::string> x11_actions_;
+    int x11_opcode_ = -1; // XInput extension opcode while listening on X11
+    KeyState x11_keys_;
+    std::bitset<256> x11_down_; // X keycodes held, to tell repeats from presses
 
     std::unordered_map<std::string, std::string> bindings_;
     ActionFn on_action_;

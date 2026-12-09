@@ -154,10 +154,9 @@ with global hotkeys, without the window focused. Turn it on in Settings, on
 the Invisible interface page.
 
 On Linux the app uses direct keyboard input when it can read the keyboard devices.
-In an X11 session without direct keyboard access, it registers the configured
-global shortcuts with X11 instead. X11 shortcuts need Control, Alt, or Super,
-and a shortcut already in use by another app may need to be reassigned. Keys
-use physical QWERTY positions.
+In an X11 session without direct keyboard access, it watches the X server's
+keyboard events instead. Either way it never takes keyboard focus from the app
+you are in, and the keys also reach that app. Keys use physical QWERTY positions.
 
 For direct keyboard input, add your user to the `input` group and log out and
 back in. The keyboard manager lets you edit which key combinations run actions.
