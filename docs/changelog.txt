@@ -12,6 +12,10 @@ FastSMRW changelog
 - Fixed: on Linux, windows opened from the invisible interface (Options, Post Info and so on) now take focus right away instead of opening behind the app you were in.
 - New: on Linux, media now plays through FastPlay's engine like on Windows and Mac, so far more audio formats play, YouTube links play too, P tells you where you are, and the player no longer blocks the main window.
 - New: on Linux, Settings has a FastPlay page with the player's effects, tempo, pitch and rate, plus importing your settings from FastPlay.
+- Fixed: on Linux, the single-letter commands (R to reply, B to boost and so on) now work as soon as the app opens, because it starts on your posts instead of the timelines list.
+- Fixed: on Linux, pressing a letter that has no command no longer opens a search box that swallows the commands you type next.
+- New: on Linux, right-click, Shift+F10, or the Applications key on a post now opens the Status menu for it, like on Windows.
+- New: on Linux, Ctrl+E edits your own post, and Edit Post is now in the Status menu.
 - New: on Linux, the invisible interface can now stop media, report a post, quit, and open Lists, Client Filters, User Analysis, User Aliases, Add Account, Check for Updates and About, just like on Windows.
 
 - Fixed: on Android, opening the app no longer shows the Add Account screen for a moment while your accounts load.

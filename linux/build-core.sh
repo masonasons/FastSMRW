@@ -85,7 +85,10 @@ CORE_SRC=(
 )
 
 # The tests run from the build tree, so they find the engine where it was fetched.
+# The engine wants Debian's versioned libcurl symbols, which Fedora's libcurl
+# lacks; it loads fine there, so don't let the linker refuse it.
 CORE_LIBS=(-L "$ENGINE/lib" -lfastplay_engine -Wl,-rpath,"$(pwd)/$ENGINE/lib"
+    -Wl,--allow-shlib-undefined
     -lcurl -lpthread -ldl -lm)
 
 JOBS=$(nproc)
