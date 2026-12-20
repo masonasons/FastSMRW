@@ -69,6 +69,9 @@ public:
     void set_speaker(fastsm::speech::Speaker* speaker) { speaker_ = speaker; }
     GtkWidget* window() const { return window_; }
 
+    // Bring the window to the front with the keyboard on the posts list.
+    void surface_window();
+
     // C-ABI event sink; marshals onto the GTK main loop via g_idle_add.
     static void event_sink(void* user, const char* json, size_t len);
     void on_event(const std::string& json);
@@ -123,7 +126,6 @@ private:
     void ev_user_suggestions(const nlohmann::json& e);
     void add_tray_icon();
     void do_hide_window();
-    void surface_window();
     void ev_media_open(const nlohmann::json& e);
     void ev_media_picker(const nlohmann::json& e);
     void ev_media_player(const nlohmann::json& e);

@@ -116,9 +116,9 @@ int main(int argc, char** argv) {
             bus, nullptr, kBusName, "Show", kBusPath, nullptr, G_DBUS_SIGNAL_FLAGS_NONE,
             +[](GDBusConnection*, const gchar*, const gchar*, const gchar*, const gchar*,
                 GVariant*, gpointer user) {
-                gtk_window_present(GTK_WINDOW(static_cast<GtkWidget*>(user)));
+                static_cast<fastsmgtk::MainWindow*>(user)->surface_window();
             },
-            window.window(), nullptr);
+            &window, nullptr);
 
     const std::string start = R"({"cmd":"start"})";
     fastsm_core_dispatch(core, start.c_str(), start.size());
