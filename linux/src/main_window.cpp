@@ -829,6 +829,10 @@ void MainWindow::do_hide_window() {
 
 void MainWindow::surface_window() {
     gtk_window_present(GTK_WINDOW(window_));
+    // Focus the posts, like at startup. Presenting alone can leave the
+    // window's focus on a widget that is not realized, and GTK drops key
+    // events delivered to one, leaving the window keyboard-dead.
+    gtk_widget_grab_focus(posts_view_);
     dispatch_cmd({{"cmd", "set_window_shown"}, {"shown", true}});
 }
 

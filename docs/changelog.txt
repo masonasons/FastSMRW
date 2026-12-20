@@ -66,6 +66,7 @@ FastSMRW changelog
 - New: on iPhone, choose whether the VoiceOver magic tap uses your secondary action, opens compose, or leaves the gesture to iOS; a magic tap set to View Media opens compose when a post has no playable media.
 - Fixed: on Mastodon, posting no longer fails with an error sound when you have many timelines open; background refreshing now slows down before it uses up your server's request limit.
 - Changed: threads and user timelines with nothing new for a day now check for updates every 15 minutes instead of every minute, unless you're viewing them, so keeping many open no longer strains your server's request limit.
+- Fixed: on Linux, bringing the main window back after it had been hidden could leave the keyboard not responding in it until the app was restarted.
 
 0.6.0
 -----
