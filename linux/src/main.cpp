@@ -109,8 +109,15 @@ int main(int argc, char** argv) {
 
     if (should_show_at_startup())
         gtk_widget_show_all(window.window());
-    else
-        gtk_widget_realize(window.window()); // hidden start: exists for the tray/hotkeys
+    else {
+        // Hidden start: exists for the tray/hotkeys. Show everything once so
+        // the contents are realized, then hide: realizing the window alone
+        // leaves its children unrealized, and GTK drops key events delivered
+        // to an unrealized widget, so the window would come back
+        // keyboard-dead the first time it is brought to the front.
+        gtk_widget_show_all(window.window());
+        gtk_widget_hide(window.window());
+    }
     if (bus)
         g_dbus_connection_signal_subscribe(
             bus, nullptr, kBusName, "Show", kBusPath, nullptr, G_DBUS_SIGNAL_FLAGS_NONE,
