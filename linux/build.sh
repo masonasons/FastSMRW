@@ -23,7 +23,8 @@ CXXFLAGS=(-std=c++20 -O2 -g -Wall -I core/include -I deps)
 # FastPlay's engine plays media in the core; it ships beside the binary, which
 # looks for it there ($ORIGIN), like the Windows exe's DLL.
 ENGINE=deps/fastplay_engine
-ENGINE_LIBS=(-L "$ENGINE/lib" -lfastplay_engine -Wl,-rpath,'$ORIGIN')
+# --allow-shlib-undefined: see build-core.sh (Fedora's libcurl).
+ENGINE_LIBS=(-L "$ENGINE/lib" -lfastplay_engine -Wl,-rpath,'$ORIGIN' -Wl,--allow-shlib-undefined)
 
 APP_SRC=(main.cpp main_window.cpp compose_dialog.cpp post_info_dialog.cpp settings_dialog.cpp
     speech_detail_dialog.cpp user_profile_dialog.cpp invisible_hotkeys.cpp report_dialog.cpp

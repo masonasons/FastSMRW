@@ -88,7 +88,7 @@ Single letters work on the focused post:
 - `F` — Favorite (or unfavorite).
 - `M` — Bookmark.
 - `Q` — Quote.
-- `E` — Edit your own post.
+- `E` or `Ctrl+E` — Edit your own post.
 - `P` — Pin or unpin your own post to your profile.
 - `A` — Auto-read: new posts in this timeline are read aloud as they arrive.
 - `U` — Open the poster's posts as a timeline.
@@ -96,6 +96,9 @@ Single letters work on the focused post:
 - `H` — Follow a hashtag from the post.
 - `Delete` — Delete your own post.
 - `Period` — Load older posts.
+
+`Shift+F10`, the Applications key, or a right-click opens the Status menu for
+the post, with these commands and more.
 
 And with modifiers:
 

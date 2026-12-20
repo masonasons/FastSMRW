@@ -74,6 +74,9 @@ MainWindow::MainWindow() {
     gtk_paned_pack1(GTK_PANED(paned), left_scroll, FALSE, FALSE);
     gtk_paned_pack2(GTK_PANED(paned), right_scroll, TRUE, TRUE);
     gtk_box_pack_start(GTK_BOX(vbox), paned, TRUE, TRUE, 0);
+    // Start on the posts, like Windows. GTK would otherwise focus the timelines
+    // list, where the single-letter post commands don't apply.
+    gtk_widget_grab_focus(posts_view_);
 }
 
 void MainWindow::build_menu() {
@@ -214,6 +217,7 @@ void MainWindow::build_menu() {
 
     // --- Status ---
     GtkWidget* status_menu = gtk_menu_new();
+    status_menu_ = status_menu; // also the posts list's context menu
     add_item(status_menu, "_New Post", accel, GDK_KEY_n, ctrl,
              G_CALLBACK(+[](GtkMenuItem*, gpointer u) {
                  static_cast<MainWindow*>(u)->compose("new");
@@ -244,6 +248,11 @@ void MainWindow::build_menu() {
     add_item(status_menu, "_Quote", accel, 0, none,
              G_CALLBACK(+[](GtkMenuItem*, gpointer u) {
                  static_cast<MainWindow*>(u)->compose("quote");
+             }),
+             this);
+    add_item(status_menu, "_Edit Post", accel, GDK_KEY_e, ctrl,
+             G_CALLBACK(+[](GtkMenuItem*, gpointer u) {
+                 static_cast<MainWindow*>(u)->compose("edit");
              }),
              this);
     on_selected(status_menu, "Post _Info…", 0, none, "post_info", false);
@@ -380,7 +389,19 @@ void MainWindow::build_views() {
     posts_view_ = make_list_view(empty, "Timeline");
     g_object_unref(empty); // the view holds it now
 
+    // Letters are post commands here. The built-in type-ahead would open a search
+    // box on any unused letter and swallow the commands typed after it.
+    gtk_tree_view_set_enable_search(GTK_TREE_VIEW(posts_view_), FALSE);
+
     g_signal_connect(posts_view_, "key-press-event", G_CALLBACK(&MainWindow::on_posts_key), this);
+    g_signal_connect(posts_view_, "button-press-event", G_CALLBACK(&MainWindow::on_posts_button),
+                     this);
+    // Shift+F10 and the Applications (Menu) key.
+    g_signal_connect(posts_view_, "popup-menu",
+                     G_CALLBACK(+[](GtkWidget*, gpointer u) -> gboolean {
+                         return static_cast<MainWindow*>(u)->show_status_context_menu(nullptr);
+                     }),
+                     this);
     g_signal_connect(posts_view_, "cursor-changed",
                      G_CALLBACK(&MainWindow::on_posts_cursor_changed), this);
     g_signal_connect(timelines_view_, "cursor-changed",
@@ -3001,6 +3022,46 @@ void MainWindow::ev_hashtag_timeline_picker(const json& e) {
                      nullptr);
     gtk_menu_popup_at_widget(GTK_MENU(menu), posts_view_, GDK_GRAVITY_CENTER, GDK_GRAVITY_CENTER,
                              nullptr);
+}
+
+// The Status menu as the focused post's context menu (like Windows). `click` is
+// the right-click that asked for it, or null for the keyboard.
+bool MainWindow::show_status_context_menu(const GdkEvent* click) {
+    const int row = selected_row();
+    if (row < 0)
+        return false;
+    GtkMenu* menu = GTK_MENU(status_menu_);
+    if (click) {
+        gtk_menu_popup_at_pointer(menu, click);
+        return true;
+    }
+    GtkTreeView* view = GTK_TREE_VIEW(posts_view_);
+    GtkTreePath* path = gtk_tree_path_new_from_indices(row, -1);
+    GdkRectangle rect;
+    gtk_tree_view_get_cell_area(view, path, gtk_tree_view_get_column(view, 0), &rect);
+    gtk_tree_path_free(path);
+    gtk_menu_popup_at_rect(menu, gtk_tree_view_get_bin_window(view), &rect, GDK_GRAVITY_SOUTH_WEST,
+                           GDK_GRAVITY_NORTH_WEST, nullptr);
+    gtk_menu_shell_select_first(GTK_MENU_SHELL(menu), FALSE); // so it is read out
+    return true;
+}
+
+gboolean MainWindow::on_posts_button(GtkWidget* widget, GdkEventButton* event, gpointer user) {
+    auto* self = static_cast<MainWindow*>(user);
+    const auto* click = reinterpret_cast<const GdkEvent*>(event);
+    GtkTreeView* view = GTK_TREE_VIEW(widget);
+    if (!gdk_event_triggers_context_menu(click) ||
+        event->window != gtk_tree_view_get_bin_window(view))
+        return FALSE;
+    gtk_widget_grab_focus(widget);
+    // Act on the post under the pointer: the menu's commands follow the cursor.
+    GtkTreePath* path = nullptr;
+    if (gtk_tree_view_get_path_at_pos(view, static_cast<int>(event->x), static_cast<int>(event->y),
+                                      &path, nullptr, nullptr, nullptr)) {
+        gtk_tree_view_set_cursor(view, path, nullptr, FALSE);
+        gtk_tree_path_free(path);
+    }
+    return self->show_status_context_menu(click);
 }
 
 // -------------------------------------------------------------- keyboard ---

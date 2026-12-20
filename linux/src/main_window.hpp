@@ -175,6 +175,8 @@ private:
 
     // --- signal handlers
     static gboolean on_posts_key(GtkWidget* widget, GdkEventKey* event, gpointer user);
+    static gboolean on_posts_button(GtkWidget* widget, GdkEventButton* event, gpointer user);
+    bool show_status_context_menu(const GdkEvent* click);
     static void on_posts_cursor_changed(GtkTreeView* view, gpointer user);
     static void on_timelines_cursor_changed(GtkTreeView* view, gpointer user);
 
@@ -183,6 +185,7 @@ private:
 
     GtkWidget* window_ = nullptr;
     GtkWidget* menu_bar_ = nullptr;
+    GtkWidget* status_menu_ = nullptr; // the Status submenu; doubles as the posts' context menu
     GtkWidget* timelines_view_ = nullptr;
     GtkWidget* posts_view_ = nullptr;
     GtkListStore* timelines_store_ = nullptr;
