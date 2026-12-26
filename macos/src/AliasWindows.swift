@@ -41,7 +41,7 @@ enum AliasPromptSheet {
 final class AliasesWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
     private let state: AppState
     private var aliases: [AliasItem]
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("AliasCell")
 
     init(state: AppState, list: AliasesList) {

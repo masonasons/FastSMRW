@@ -13,7 +13,7 @@ final class ServerFiltersWindowController: NSWindowController, NSTableViewDataSo
     NSTableViewDelegate {
     private let state: AppState
     private var filters: [ServerFilter]
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("FilterCell")
     private var editor: ServerFilterEditorWindowController?
 
@@ -145,7 +145,7 @@ final class ServerFilterEditorWindowController: NSWindowController, NSTableViewD
     private let expiryPopup = NSPopUpButton()
     private var contextChecks: [(String, NSButton)] = []
     private var keywords: [ServerFilterKeyword]
-    private let keywordTable = NSTableView()
+    private let keywordTable = ListTableView()
     private let keywordField = NSTextField()
     private let wholeWordCheck = NSButton(checkboxWithTitle: "Whole word only", target: nil, action: nil)
     private let cellIdentifier = NSUserInterfaceItemIdentifier("KeywordCell")

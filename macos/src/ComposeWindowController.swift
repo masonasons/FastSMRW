@@ -46,7 +46,7 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
 
     private struct Attachment { let filename: String; let mime: String; var alt: String; let data: String }
     private var attachments: [Attachment] = []
-    private let attachmentTable = NSTableView()
+    private let attachmentTable = ListTableView()
     private let altField = NSTextField()
     private var showMedia = false
 

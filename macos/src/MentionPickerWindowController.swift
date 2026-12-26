@@ -15,7 +15,7 @@ final class MentionPickerWindowController: NSWindowController, NSTableViewDataSo
     private let onChoose: (String) -> Void
     private var suggestions: [UserSuggestion] = []
     private let searchField = NSTextField()
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("MentionCell")
 
     init(state: AppState, initialQuery: String, onChoose: @escaping (String) -> Void) {

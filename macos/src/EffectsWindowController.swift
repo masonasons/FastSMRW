@@ -10,7 +10,7 @@ import AppKit
 final class EffectsWindowController: NSWindowController {
     private let state: AppState
     private var boxes: [(String, NSButton)] = [] // (effect key, checkbox)
-    private let paramList = NSTableView()
+    private let paramList = ListTableView()
     private let paramScroll = NSScrollView()
     private let valueSlider = NSSlider()
     private let valueLabel = NSTextField(labelWithString: "Value")

@@ -475,7 +475,7 @@ final class UserPickerWindowController: NSWindowController, NSTableViewDataSourc
     NSTableViewDelegate {
     private let state: AppState
     private let picker: UserPicker
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("PickCell")
 
     init(state: AppState, picker: UserPicker) {

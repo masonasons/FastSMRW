@@ -329,8 +329,11 @@ final class TimelineViewController: NSViewController, NSTableViewDataSource, NST
         guard count > 0, !findQuery.isEmpty else { return }
         let needle = findQuery.lowercased()
         for offset in 0 ..< count {
-            let i = ((start + direction * offset) % count + count) % count
+            let raw = start + direction * offset
+            let i = (raw % count + count) % count
             if rows[i].text.lowercased().contains(needle) {
+                // Went round the end of the list to get here: say so with a sound.
+                if raw != i { state.playEarcon("boundary") }
                 tableView.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
                 tableView.scrollRowToVisible(i)
                 view.window?.makeFirstResponder(tableView)

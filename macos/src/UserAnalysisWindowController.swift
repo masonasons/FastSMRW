@@ -26,7 +26,7 @@ final class UserAnalysisWindowController: NSWindowController, NSTableViewDataSou
     ]
 
     private let state: AppState
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let runButton = NSButton()
 
     init(state: AppState) {

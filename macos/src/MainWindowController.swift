@@ -14,7 +14,7 @@
 import AppKit
 
 @MainActor
-final class MainWindowController: NSWindowController, NSToolbarDelegate {
+final class MainWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation {
     private let state: AppState
     private let timelinesViewController: TimelinesViewController
     private let postsViewController: TimelineViewController
@@ -298,6 +298,27 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate {
         window?.subtitle = state.currentTimelineTitle ?? ""
     }
 
+    /// Menu titles that say what the command will do right now, so nobody has to
+    /// run it to find out whether the timeline is pinned, or which one is number 4.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        let current = state.timelines.indices.contains(state.currentIndex)
+            ? state.timelines[state.currentIndex] : nil
+        switch item.action {
+        case #selector(togglePin(_:)):
+            if let current { item.title = current.pinned ? "Unpin Timeline" : "Pin Timeline" }
+        case #selector(toggleMute(_:)):
+            if let current {
+                item.title = current.muted ? "Unmute Timeline Sounds" : "Mute Timeline Sounds"
+            }
+        case #selector(selectTimelineNumber(_:)):
+            let index = item.tag - 1
+            item.title = state.timelines.indices.contains(index)
+                ? "Go to \(state.timelines[index].title)" : "Go to Timeline \(item.tag)"
+        default: break
+        }
+        return true
+    }
+
     // MARK: Action forwarders (work regardless of focused pane)
 
     @objc func composePost(_ sender: Any?) { postsViewController.composePost(sender) }
@@ -356,7 +377,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate {
     @objc func moveTimelineDown(_ sender: Any?) { state.reorderTimeline(dir: "down") }
     @objc func newTimeline(_ sender: Any?) { state.getSpawnable() }
     @objc func closeTimeline(_ sender: Any?) {
-        state.closeTimeline()
+        postsViewController.closeCurrentTimeline(sender) // the boundary sound if it can't close
         postsViewController.focusTable()
     }
     @objc func clearTimeline(_ sender: Any?) {

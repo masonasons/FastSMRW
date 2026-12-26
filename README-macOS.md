@@ -46,6 +46,8 @@ In the posts list:
 
 - `Up` / `Down` — Previous / next post.
 - `Left` / `Right` — Previous / next timeline.
+- `Home` / `End` (or `Command+Up` / `Command+Down`) — First / last post.
+- `Page Up` / `Page Down` — Move up / down a screenful of posts.
 - `Space` — Open the thread.
 - `Return` — Default action for the post (configurable in Settings, under Behavior; Post Info out of the box).
 - `Shift+Return` — Secondary action (also configurable).
@@ -58,10 +60,15 @@ one with Option+Left/Right and jump by it with Option+Up/Down.
 In the timelines sidebar:
 
 - `Up` / `Down` — Select a timeline and load its posts.
+- `Home` / `End` (or `Command+Up` / `Command+Down`) — First / last timeline.
 - `Shift+Up` / `Shift+Down` — Reorder the selected timeline.
 - `Delete` — Close the selected timeline (if it can be closed).
 - Right-click (or the context-menu key) offers Pin/Unpin, Mute/Unmute sounds,
   Move Up, Move Down, Clear Items, and Close.
+
+Home, End, Page Up and Page Down work the same way in every other list in the
+app. On a keyboard without those keys they are `Fn+Left`, `Fn+Right`, `Fn+Up`
+and `Fn+Down`.
 
 ## Acting on the current post
 
@@ -118,7 +125,7 @@ already have open are left out of the sheet.
 
 Managing your open timelines (Timeline menu):
 
-- `Cmd+1` through `Cmd+9` — Jump to that timeline.
+- `Cmd+1` through `Cmd+9` — Jump to that timeline; the menu names each one.
 - `Cmd+P` — Pin or unpin the timeline.
 - `Cmd+M` — Mute or unmute its sounds.
 - `Delete` — Close the timeline (press it in the posts list or the sidebar; also on the Timeline menu as Close Timeline).
