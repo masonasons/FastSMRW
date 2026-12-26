@@ -11,6 +11,14 @@ on:
 permissions:
   contents: write
 
+# One run per branch at a time, so the 'latest' release always ends up with the
+# newest commit. Without this, two quick merges build side by side and the older
+# one can finish last and replace the newer release. A waiting run is dropped
+# when a newer push arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     # Pinned, NOT windows-latest: that label moved to a Visual Studio 2026 image,
