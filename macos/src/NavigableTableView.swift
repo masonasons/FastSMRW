@@ -1,7 +1,7 @@
 //
 //  NavigableTableView.swift
 //
-//  An NSTableView that surfaces Tab / Shift-Tab and left/right arrows as
+//  A ListTableView that surfaces Tab / Shift-Tab and left/right arrows as
 //  closures, so we can move focus between the timelines and posts panes and
 //  switch timelines with the arrow keys — the keyboard model from FastSM/Quinter.
 //  Up/down keep their native row-navigation behavior. Ported from FastSMApple.
@@ -9,7 +9,7 @@
 
 import AppKit
 
-final class NavigableTableView: NSTableView {
+final class NavigableTableView: ListTableView {
     var onTab: (() -> Void)?
     var onBacktab: (() -> Void)?
     var onLeftArrow: (() -> Void)?
@@ -33,8 +33,6 @@ final class NavigableTableView: NSTableView {
     var onSpace: (() -> Void)?
     var onDelete: (() -> Void)?
     var onCommandDelete: (() -> Void)?
-    /// Fired when trying to move past the top/bottom of the list.
-    var onBoundary: (() -> Void)?
     /// Builds the right-click (Ctrl-click) menu for the row at the given index
     /// (-1 if the click missed all rows). Return nil for no menu.
     var menuProvider: ((Int) -> NSMenu?)?

@@ -25,13 +25,22 @@ enum MediaPresenter {
     }
 }
 
+/// A window Escape closes, like the sheets and the core's own player.
+@MainActor
+final class EscapableWindow: NSWindow {
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { performClose(nil) } else { super.keyDown(with: event) }
+    }
+    override func cancelOperation(_ sender: Any?) { performClose(sender) }
+}
+
 /// Shows a single image, downloaded off the main thread.
 @MainActor
 final class ImageViewerWindowController: NSWindowController {
     private let imageView = NSImageView()
 
     init(url: URL, title: String) {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+        let window = EscapableWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
                               styleMask: [.titled, .closable, .resizable, .miniaturizable],
                               backing: .buffered, defer: false)
         super.init(window: window)
@@ -98,7 +107,7 @@ final class MediaPlayerWindowController: NSWindowController, NSWindowDelegate {
 
     init(url: URL, title: String, state: AppState? = nil) {
         player = AVPlayer(url: url)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 420),
+        let window = EscapableWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 420),
                               styleMask: [.titled, .closable, .resizable, .miniaturizable],
                               backing: .buffered, defer: false)
         super.init(window: window)
@@ -260,7 +269,7 @@ final class HashtagTimelinePickerWindowController: ListPickerWindowController {
 class ListPickerWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
     private let rows: [String]
     private let onChoose: (Int) -> Void
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("ListCell")
 
     init(title: String, rows: [String], onChoose: @escaping (Int) -> Void) {

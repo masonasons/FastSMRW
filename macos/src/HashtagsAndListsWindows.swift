@@ -40,7 +40,7 @@ final class HashtagsWindowController: NSWindowController, NSTableViewDataSource,
     NSTableViewDelegate {
     private let state: AppState
     private var tags: [FollowedTag]
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let addField = NSTextField()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("TagCell")
 
@@ -173,7 +173,7 @@ final class TrendingHashtagsWindowController: NSWindowController, NSTableViewDat
     NSTableViewDelegate {
     private let state: AppState
     private var tags: [FollowedTag]
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let followButton = NSButton()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("TrendCell")
 
@@ -392,7 +392,7 @@ final class FollowHashtagPromptWindowController: NSWindowController {
 final class ListsWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
     private let state: AppState
     private var lists: [ListInfo]
-    private let tableView = NSTableView()
+    private let tableView = ListTableView()
     private let cellIdentifier = NSUserInterfaceItemIdentifier("ListCell")
 
     init(state: AppState, lists: Lists) {

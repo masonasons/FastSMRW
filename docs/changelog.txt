@@ -18,6 +18,11 @@ FastSMRW changelog
 - New: on Linux, right-click, Shift+F10, or the Applications key on a post now opens the Status menu for it, like on Windows.
 - New: on Linux, Ctrl+E edits your own post, and Edit Post is now in the Status menu.
 - New: on Linux, the invisible interface can now stop media, report a post, quit, and open Lists, Client Filters, User Analysis, User Aliases, Add Account, Check for Updates and About, just like on Windows.
+- New: on the Mac, Home and End (or Command-Up and Command-Down) jump to the first and last item, and Page Up and Page Down move a screenful, in the posts, the timelines and every other list.
+- New: on the Mac, the Timeline menu names the timelines Command-1 to Command-9 go to, and says whether you're about to pin or unpin a timeline, or mute or unmute its sounds.
+- New: on the Mac, Find Next and Find Previous play the boundary sound when they go round the end of the timeline and carry on from the other side.
+- New: on the Mac, Escape closes the image viewer and the video player.
+- Fixed: on the Mac, Close Timeline in the Timeline menu plays the boundary sound when a timeline can't be closed, instead of doing nothing without a word.
 
 - Fixed: on Android, opening the app no longer shows the Add Account screen for a moment while your accounts load.
 - Fixed: on Android, the post editor now opens in the text box, ready to type, instead of on the Cancel button.
