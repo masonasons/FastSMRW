@@ -47,9 +47,16 @@ final class ImageViewerWindowController: NSWindowController {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func load(_ url: URL) {
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            guard let data, let image = NSImage(data: data) else { return }
-            DispatchQueue.main.async { self?.imageView.image = image }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
+            let image = data.flatMap { NSImage(data: $0) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.imageView.image = image
+                if image == nil, self.window?.isVisible == true { // not one closed while loading
+                    ErrorAlert.present("The image could not be loaded.",
+                                       detail: error?.localizedDescription, in: self.window)
+                }
+            }
         }.resume()
     }
 }
@@ -152,8 +159,22 @@ final class CorePlayerWindowController: NSWindowController, NSWindowDelegate {
         let keys = PlayerKeyView(state: state)
         keys.setAccessibilityElement(true)
         keys.setAccessibilityRole(.group)
-        keys.setAccessibilityLabel("Media player. Space plays or pauses, the arrows seek and change "
-            + "the volume, P says where it is, Escape stops.")
+        let help = "Space plays or pauses, the arrows seek and change the volume, "
+            + "P says where it is, Escape stops."
+        keys.setAccessibilityLabel("Media player. " + help)
+        // The same help on screen: the window was blank to anyone looking at it.
+        let label = NSTextField(wrappingLabelWithString: help)
+        label.isSelectable = false
+        label.cell?.setAccessibilityElement(false) // VoiceOver already has it, above
+        label.translatesAutoresizingMaskIntoConstraints = false
+        keys.addSubview(label)
+        NSLayoutConstraint.activate([
+            keys.widthAnchor.constraint(equalToConstant: 360),
+            label.leadingAnchor.constraint(equalTo: keys.leadingAnchor, constant: 20),
+            label.trailingAnchor.constraint(equalTo: keys.trailingAnchor, constant: -20),
+            label.topAnchor.constraint(equalTo: keys.topAnchor, constant: 20),
+            label.bottomAnchor.constraint(equalTo: keys.bottomAnchor, constant: -20),
+        ])
         window.contentView = keys
         retitle(title)
         window.center()
@@ -297,7 +318,7 @@ class ListPickerWindowController: NSWindowController, NSTableViewDataSource, NST
         tableView.delegate = self
         tableView.doubleAction = #selector(choose)
         tableView.target = self
-        tableView.setAccessibilityLabel("Choices")
+        tableView.setAccessibilityLabel(window?.title) // a sheet's own title isn't shown or read
 
         let scroll = NSScrollView()
         scroll.documentView = tableView

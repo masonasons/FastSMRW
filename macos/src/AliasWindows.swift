@@ -59,12 +59,13 @@ final class AliasesWindowController: NSWindowController, NSTableViewDataSource, 
 
     func beginSheet(for parent: NSWindow, completion: @escaping () -> Void) {
         parent.beginSheet(window!) { _ in completion() }
+        reloadKeepingSelection(tableView)
         window?.makeFirstResponder(tableView)
     }
 
     func update(_ list: AliasesList) {
         aliases = list.aliases
-        tableView.reloadData()
+        reloadKeepingSelection(tableView)
     }
 
     private func dismiss() {

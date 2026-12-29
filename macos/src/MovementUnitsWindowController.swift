@@ -92,7 +92,7 @@ final class MovementUnitsWindowController: NSWindowController, NSTableViewDataSo
         scroll.borderType = .bezelBorder
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
-        let close = NSButton(title: "Close", target: self, action: #selector(closeSheet))
+        let close = DefaultCloseButton(title: "Close", target: self, action: #selector(closeSheet))
         close.bezelStyle = .rounded
         close.keyEquivalent = "\r"
         let up = NSButton(title: "Move Up", target: self, action: #selector(moveUnitUp))

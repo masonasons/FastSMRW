@@ -7,6 +7,19 @@ FastSMRW changelog
 - Fixed: a post that couldn't be sent, because it was too long or your server didn't answer, no longer disappears; the post window comes back with everything you wrote and attached, and tells you why.
 - Fixed: scheduling a post no longer plays the error sound as if it had failed.
 - Fixed: from a remote instance's timeline, opening a post's thread, the author's timeline or profile, their followers, or who favourited or boosted a post now works, instead of showing an empty timeline or a profile with only "@".
+- Fixed: on the Mac, when a post's favourite, boost or reply count changes, VoiceOver now reads the new count instead of the old one.
+- Fixed: on the Mac, Escape now closes Post Info and User Profile, Tab reaches all their buttons, and the windows fit on smaller screens and can be resized.
+- Fixed: on the Mac, VoiceOver now reads the name of every field in Edit Profile and Report, and both open on the first field.
+- Fixed: on the Mac, Edit Profile now fits on the screen when your server allows a lot of profile fields.
+- Fixed: on the Mac, Tab now leaves the text box when you're writing a post or your bio, instead of typing a tab.
+- Fixed: on the Mac, alt text is now kept as you type it; it used to be lost if you didn't press Return before posting.
+- Fixed: on the Mac, adding a poll no longer pushes the Post and Cancel buttons off the bottom of the window.
+- Fixed: on the Mac, the hashtag, list, alias and server filter windows now open on the first item and keep your place after you remove one.
+- Fixed: on the Mac, if something is missing when you add an account, save a filter, vote or post a poll, you're now taken to it.
+- Fixed: on the Mac, every Settings tab now shows in the toolbar, and the window's title is the name of the tab.
+- Fixed: on the Mac, moving a spoken field up or down in Speech settings now says its new position, and no longer copies its before and after text to the field next to it.
+- Fixed: on the Mac, you're now told when an image can't be loaded, instead of getting an empty window.
+- Fixed: on the Mac, the audio player window now shows its keys on screen instead of being blank.
 - The invisible interface can now use global shortcuts in X11 sessions without direct keyboard access.
 - Fixed: on Linux X11, invisible interface shortcuts no longer make your screen reader announce the current window again over what FastSMRW says.
 - Fixed: on Linux, moving between timelines is now instant instead of sluggish, and a new post arriving no longer makes Orca re-read the post you're on.

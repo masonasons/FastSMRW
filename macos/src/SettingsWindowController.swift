@@ -24,6 +24,7 @@ final class SettingsWindowController: NSWindowController {
         func tab(_ title: String, _ symbol: String, _ build: (SettingsPane) -> Void) {
             let pane = SettingsPane(state: state)
             build(pane)
+            pane.title = title // the window takes its title from the tab; without one it's "Untitled"
             let item = NSTabViewItem(viewController: pane)
             item.label = title
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
@@ -239,7 +240,8 @@ final class SettingsPane: NSViewController {
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: container.bottomAnchor),
-            container.widthAnchor.constraint(greaterThanOrEqualToConstant: 460),
+            // Wide enough for every tab in the toolbar.
+            container.widthAnchor.constraint(greaterThanOrEqualToConstant: 740),
         ])
         view = container
     }
@@ -303,6 +305,7 @@ final class SettingsPane: NSViewController {
         stepper.increment = 1
         stepper.integerValue = value
         stepper.valueWraps = false
+        stepper.setAccessibilityLabel(title)
         stepper.target = self
         stepper.action = #selector(controlChanged(_:))
         field.target = self

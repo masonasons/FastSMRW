@@ -10,6 +10,25 @@
 
 import AppKit
 
+/// A Close button that is both the default (Return) and what Escape presses; a button
+/// has only one key equivalent, so on its own Escape did nothing in these sheets.
+final class DefaultCloseButton: NSButton {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.type == .keyDown, event.keyCode == 53, isEnabled {
+            performClick(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// Make Tab go through these in order and round again. AppKit's own order loses its
+/// place after a text area, so the buttons past one could not be reached.
+@MainActor
+func linkTabOrder(_ views: [NSView]) {
+    for (view, next) in zip(views, views.dropFirst() + views.prefix(1)) { view.nextKeyView = next }
+}
+
 /// A sheet with a scrollable, selectable text body and a row of action buttons.
 @MainActor
 class DetailSheetController: NSWindowController {
@@ -44,7 +63,8 @@ class DetailSheetController: NSWindowController {
                    buttons: [(String, Bool, () -> Void)]) {
         let height: CGFloat = details == nil ? 380 : 480
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: height),
-                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered,
+                              defer: false)
         window.title = title
         self.window = window
         guard let content = window.contentView else { return }
@@ -55,31 +75,46 @@ class DetailSheetController: NSWindowController {
         areas.append(scroll)
         var detailsScroll: NSScrollView?
         var firstResponder: NSView = textView
+        var tabOrder: [NSView] = [textView]
         if let details {
             let (dScroll, dView) = makeTextArea(details, label: detailsLabel)
             areas.append(NSTextField(labelWithString: detailsLabel + ":"))
             areas.append(dScroll)
             detailsScroll = dScroll
+            tabOrder.append(dView)
             // Nothing to read in an empty body (a media-only post): start on the details.
             if body.isEmpty { firstResponder = dView }
         }
         window.initialFirstResponder = firstResponder
 
-        let buttonRow = NSStackView()
-        buttonRow.orientation = .horizontal
-        buttonRow.spacing = 8
-        buttonRow.alignment = .centerY
-        buttonRow.addArrangedSubview(NSView()) // push buttons to the right
+        // As many rows of buttons as it takes to fit the window. On one row they
+        // stretched it past the edge of a small or enlarged screen.
+        let rowWidth: CGFloat = 520 - 32
+        var buttonRows: [NSStackView] = []
+        var used = CGFloat.infinity
         for (index, spec) in buttons.enumerated() {
             actions.append(spec.2)
-            let button = NSButton(title: spec.0, target: self, action: #selector(buttonTapped(_:)))
+            let button = spec.1 ? DefaultCloseButton() : NSButton()
+            button.title = spec.0
+            button.target = self
+            button.action = #selector(buttonTapped(_:))
             button.bezelStyle = .rounded
             button.tag = index
             if spec.1 { button.keyEquivalent = "\r" } // default button
-            buttonRow.addArrangedSubview(button)
+            let buttonWidth = button.fittingSize.width + 8
+            if used + buttonWidth > rowWidth {
+                let row = NSStackView(views: [NSView()]) // push buttons to the right
+                row.spacing = 8
+                buttonRows.append(row)
+                used = 0
+            }
+            buttonRows[buttonRows.count - 1].addArrangedSubview(button)
+            used += buttonWidth
+            tabOrder.append(button)
         }
+        linkTabOrder(tabOrder)
 
-        let stack = NSStackView(views: areas + [buttonRow])
+        let stack = NSStackView(views: areas + buttonRows)
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -93,9 +128,14 @@ class DetailSheetController: NSWindowController {
             stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16),
             scroll.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -16),
-            buttonRow.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16),
-            buttonRow.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -16),
+            scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 100),
         ]
+        for row in buttonRows {
+            constraints += [
+                row.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16),
+                row.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -16),
+            ]
+        }
         if let detailsScroll {
             constraints += [
                 detailsScroll.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16),
@@ -122,6 +162,20 @@ class DetailSheetController: NSWindowController {
     }
 }
 
+/// Open an alert that holds a form with the keyboard on its first control rather than
+/// on Cancel, and with Tab going through all of them. Call just before runModal; it
+/// waits for the alert to be up, because showing one resets both.
+@MainActor
+private func startForm(in alert: NSAlert, controls: [NSView]) {
+    RunLoop.main.perform(inModes: [.modalPanel]) {
+        MainActor.assumeIsolated {
+            alert.window.autorecalculatesKeyViewLoop = false
+            linkTabOrder(controls + alert.buttons.reversed()) // Cancel, then the default
+            alert.window.makeFirstResponder(controls.first)
+        }
+    }
+}
+
 /// Present the moderation "Report" dialog (app-modal), then submit via the core.
 /// Pass a post `id` to report a post, or `accountId`/`acct` to report a user.
 @MainActor
@@ -133,8 +187,10 @@ func presentReport(state: AppState, id: String?, accountId: String?, acct: Strin
     let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 300, height: 25))
     popup.addItems(withTitles: ["It's spam", "It breaks a server rule",
                                 "It's illegal content", "Something else"])
+    popup.setAccessibilityLabel("Reason")
     let comment = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 22))
     comment.placeholderString = "Additional details (optional)"
+    comment.setAccessibilityLabel("Additional details (optional)")
     let forward = NSButton(checkboxWithTitle: "Forward to the user's home server",
                            target: nil, action: nil)
     forward.state = remote ? .on : .off
@@ -146,6 +202,7 @@ func presentReport(state: AppState, id: String?, accountId: String?, acct: Strin
     alert.accessoryView = stack
     alert.addButton(withTitle: "Submit")
     alert.addButton(withTitle: "Cancel")
+    startForm(in: alert, controls: [popup, comment, forward])
     guard alert.runModal() == .alertFirstButtonReturn else { return }
     let category = categoryTokens[max(0, min(popup.indexOfSelectedItem, categoryTokens.count - 1))]
     state.report(id: id, accountId: accountId, acct: acct,
@@ -176,6 +233,7 @@ func presentProfileEditor(state: AppState, editor: ProfileEditor) {
 
     addLabel("Display name:")
     let nameField = NSTextField(string: editor.displayName)
+    nameField.setAccessibilityLabel("Display name")
     nameField.frame = NSRect(x: 0, y: y, width: width, height: 22)
     container.addSubview(nameField)
     y += 28
@@ -184,8 +242,9 @@ func presentProfileEditor(state: AppState, editor: ProfileEditor) {
     let bioScroll = NSScrollView(frame: NSRect(x: 0, y: y, width: width, height: 90))
     bioScroll.hasVerticalScroller = true
     bioScroll.borderType = .bezelBorder
-    let bioView = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 90))
+    let bioView = FormTextView(frame: NSRect(x: 0, y: 0, width: width, height: 90))
     bioView.string = editor.note
+    bioView.setAccessibilityLabel("Bio")
     bioView.isRichText = false
     bioView.isVerticallyResizable = true
     bioView.isHorizontallyResizable = false
@@ -196,6 +255,7 @@ func presentProfileEditor(state: AppState, editor: ProfileEditor) {
 
     let privacy = NSPopUpButton(frame: NSRect(x: 0, y: y, width: 180, height: 24))
     privacy.addItems(withTitles: ["Public", "Unlisted", "Followers only", "Direct"])
+    privacy.setAccessibilityLabel("Default post privacy")
     privacy.selectItem(at: privacyTokens.firstIndex(of: editor.privacy) ?? 0)
     if !simple {
         addLabel("Default post privacy:")
@@ -224,26 +284,36 @@ func presentProfileEditor(state: AppState, editor: ProfileEditor) {
 
     if !simple { addLabel("Profile fields (label and content):") }
     let nameW: CGFloat = 130
+    // Some servers allow 20 or more fields. In one column that ran Save and Cancel off
+    // the screen, so a long list goes two to a row.
+    let columns = rows > 8 ? 2 : 1
     var fieldNames: [NSTextField] = []
     var fieldValues: [NSTextField] = []
     for i in 0..<rows {
         let n = NSTextField(string: i < editor.fields.count ? editor.fields[i].name : "")
-        n.frame = NSRect(x: 0, y: y, width: nameW, height: 22)
+        let x = CGFloat(i % columns) * (width + 20)
+        n.frame = NSRect(x: x, y: y, width: nameW, height: 22)
         let v = NSTextField(string: i < editor.fields.count ? editor.fields[i].value : "")
-        v.frame = NSRect(x: nameW + 8, y: y, width: width - nameW - 8, height: 22)
+        v.frame = NSRect(x: x + nameW + 8, y: y, width: width - nameW - 8, height: 22)
+        n.setAccessibilityLabel("Profile field \(i + 1) label")
+        v.setAccessibilityLabel("Profile field \(i + 1) content")
         container.addSubview(n)
         container.addSubview(v)
         fieldNames.append(n)
         fieldValues.append(v)
-        y += 26
+        if i % columns == columns - 1 || i == rows - 1 { y += 26 }
     }
-    container.frame = NSRect(x: 0, y: 0, width: width, height: y)
+    container.frame = NSRect(x: 0, y: 0, width: columns == 2 ? width * 2 + 20 : width, height: y)
 
     let alert = NSAlert()
     alert.messageText = "Edit Profile"
     alert.accessoryView = container
     alert.addButton(withTitle: "Save")
     alert.addButton(withTitle: "Cancel")
+    var controls: [NSView] = [nameField, bioView]
+    if !simple { controls += [privacy, locked, bot, discoverable, sensitive] }
+    for (name, value) in zip(fieldNames, fieldValues) { controls += [name, value] }
+    startForm(in: alert, controls: controls)
     guard alert.runModal() == .alertFirstButtonReturn else { return }
     var fields: [[String: String]] = []
     for i in 0..<rows {
@@ -381,7 +451,11 @@ final class PollVoteWindowController: NSWindowController {
 
     @objc private func submit() {
         let selected = choices.filter { $0.state == .on }.map { $0.tag }
-        guard !selected.isEmpty else { NSSound.beep(); return }
+        guard !selected.isEmpty else { // go to the choices, not just a beep
+            window?.makeFirstResponder(choices.first)
+            NSSound.beep()
+            return
+        }
         state.votePoll(id: statusId, choices: selected)
         dismiss()
     }

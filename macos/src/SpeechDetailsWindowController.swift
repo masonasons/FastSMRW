@@ -114,7 +114,7 @@ final class SpeechDetailsWindowController: NSWindowController, NSTableViewDataSo
         // sheet any way — Close, Return, or Escape — keeps the edits. The old
         // save-on-OK design silently discarded everything when the sheet was
         // closed with Escape, which reads as "my changes did nothing".
-        let close = NSButton(title: "Close", target: self, action: #selector(save))
+        let close = DefaultCloseButton(title: "Close", target: self, action: #selector(save))
         close.bezelStyle = .rounded
         close.keyEquivalent = "\r"
         let up = NSButton(title: "Move Up", target: self, action: #selector(moveFieldUp))
@@ -203,10 +203,15 @@ final class SpeechDetailsWindowController: NSWindowController, NSTableViewDataSo
         let row = tableView.selectedRow
         let target = row + delta
         guard fields.indices.contains(row), fields.indices.contains(target) else { return }
+        commitWrap()
         fields.swapAt(row, target)
+        // The before/after boxes still belong to the field that moved; left on the old
+        // row, selecting the new one wrote them into the neighbour it swapped with.
+        wrapBoundRow = target
         writeThrough()
         tableView.reloadData()
         select(target)
+        Speech.announce("\(fields[target].label), position \(target + 1) of \(fields.count)")
     }
 
     @objc private func moveFieldUp() { move(-1) }
