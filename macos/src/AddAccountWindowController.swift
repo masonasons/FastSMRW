@@ -58,7 +58,6 @@ final class AddAccountWindowController: NSWindowController {
         platformPopup.action = #selector(platformChanged)
         platformPopup.setAccessibilityLabel("Platform")
 
-        serverField.setAccessibilityLabel("Server")
         handleField.setAccessibilityLabel("Handle")
         passwordField.setAccessibilityLabel("App password")
         serverField.placeholderString = "mastodon.social"
@@ -121,6 +120,7 @@ final class AddAccountWindowController: NSWindowController {
         handleLabel.superview?.isHidden = !bluesky
         passwordLabel.superview?.isHidden = !bluesky
         serverLabel.stringValue = bluesky ? "Service:" : "Instance:"
+        serverField.setAccessibilityLabel(bluesky ? "Service" : "Instance")
         serverField.placeholderString = bluesky ? "https://bsky.social" : "mastodon.social"
     }
 
@@ -130,15 +130,23 @@ final class AddAccountWindowController: NSWindowController {
         addButton.isEnabled = false
         switch selectedPlatform {
         case .mastodon:
-            guard !server.isEmpty else { reset(); return }
+            guard !server.isEmpty else { refuse(serverField); return }
             state.beginMastodonLogin(instance: server)
         case .bluesky:
             let service = server.isEmpty ? "https://bsky.social" : server
             let handle = handleField.stringValue.trimmingCharacters(in: .whitespaces)
             let password = passwordField.stringValue
-            guard !handle.isEmpty, !password.isEmpty else { reset(); return }
+            guard !handle.isEmpty else { refuse(handleField); return }
+            guard !password.isEmpty else { refuse(passwordField); return }
             state.addBluesky(service: service, handle: handle, appPassword: password)
         }
+    }
+
+    /// Something required is empty: go to it, so Add never just does nothing.
+    private func refuse(_ missing: NSTextField) {
+        reset()
+        window?.makeFirstResponder(missing)
+        NSSound.beep()
     }
 
     /// Re-enable the form after a failed attempt so the user can retry.

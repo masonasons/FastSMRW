@@ -59,12 +59,13 @@ final class HashtagsWindowController: NSWindowController, NSTableViewDataSource,
 
     func beginSheet(for parent: NSWindow, completion: @escaping () -> Void) {
         parent.beginSheet(window!) { _ in completion() }
+        reloadKeepingSelection(tableView)
         window?.makeFirstResponder(tableView)
     }
 
     func update(_ hashtags: FollowedHashtags) {
         tags = hashtags.tags
-        tableView.reloadData()
+        reloadKeepingSelection(tableView)
     }
 
     private func dismiss() {
@@ -192,12 +193,13 @@ final class TrendingHashtagsWindowController: NSWindowController, NSTableViewDat
 
     func beginSheet(for parent: NSWindow, completion: @escaping () -> Void) {
         parent.beginSheet(window!) { _ in completion() }
+        reloadKeepingSelection(tableView)
         window?.makeFirstResponder(tableView)
     }
 
     func update(_ hashtags: FollowedHashtags) {
         tags = hashtags.tags
-        tableView.reloadData()
+        reloadKeepingSelection(tableView)
         updateFollowEnabled()
     }
 
@@ -277,7 +279,7 @@ final class TrendingHashtagsWindowController: NSWindowController, NSTableViewDat
         guard tags.indices.contains(row), !tags[row].following else { return }
         state.followHashtag(name: tags[row].name) // core follows + announces the result
         tags[row].following = true // optimistic: grey out Follow for this tag
-        tableView.reloadData()
+        reloadKeepingSelection(tableView)
         updateFollowEnabled()
     }
     @objc private func closeSheet() { dismiss() }
@@ -410,12 +412,13 @@ final class ListsWindowController: NSWindowController, NSTableViewDataSource, NS
 
     func beginSheet(for parent: NSWindow, completion: @escaping () -> Void) {
         parent.beginSheet(window!) { _ in completion() }
+        reloadKeepingSelection(tableView)
         window?.makeFirstResponder(tableView)
     }
 
     func update(_ l: Lists) {
         lists = l.lists
-        tableView.reloadData()
+        reloadKeepingSelection(tableView)
     }
 
     private func dismiss() {
@@ -586,6 +589,19 @@ final class AddToListWindowController: NSWindowController {
                           add: sender.state == .on)
     }
     @objc private func closeSheet() { dismiss() }
+}
+
+/// Reload a list without losing the user's place: reloadData drops the selection,
+/// so after removing or renaming a row the keyboard was on nothing. Stays on the same
+/// row, or the last one if the list got shorter; starts on the first.
+@MainActor
+func reloadKeepingSelection(_ tableView: NSTableView) {
+    let row = tableView.selectedRow
+    tableView.reloadData()
+    guard tableView.numberOfRows > 0 else { return }
+    let target = max(0, min(row, tableView.numberOfRows - 1))
+    tableView.selectRowIndexes(IndexSet(integer: target), byExtendingSelection: false)
+    tableView.scrollRowToVisible(target)
 }
 
 /// Shared single-label table cell factory.

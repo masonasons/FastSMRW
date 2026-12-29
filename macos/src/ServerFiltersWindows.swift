@@ -32,12 +32,13 @@ final class ServerFiltersWindowController: NSWindowController, NSTableViewDataSo
 
     func beginSheet(for parent: NSWindow, completion: @escaping () -> Void) {
         parent.beginSheet(window!) { _ in completion() }
+        reloadKeepingSelection(tableView)
         window?.makeFirstResponder(tableView)
     }
 
     func update(_ f: ServerFilters) {
         filters = f.filters
-        tableView.reloadData()
+        reloadKeepingSelection(tableView)
     }
 
     private func dismiss() {
@@ -220,7 +221,7 @@ final class ServerFilterEditorWindowController: NSWindowController, NSTableViewD
         kwScroll.translatesAutoresizingMaskIntoConstraints = false
         kwScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 100).isActive = true
 
-        keywordField.placeholderString = "Add a keyword or phrase…"
+        keywordField.placeholderString = "Keyword or phrase"
         keywordField.setAccessibilityLabel("Keyword")
         keywordField.target = self
         keywordField.action = #selector(addKeyword)
@@ -269,6 +270,8 @@ final class ServerFilterEditorWindowController: NSWindowController, NSTableViewD
             titleField.widthAnchor.constraint(greaterThanOrEqualToConstant: 240),
             kwScroll.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16),
             kwScroll.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -16),
+            kwControls.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16),
+            kwControls.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -16),
             buttons.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 16),
             buttons.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -16),
         ])
@@ -286,15 +289,22 @@ final class ServerFilterEditorWindowController: NSWindowController, NSTableViewD
         let row = keywordTable.selectedRow
         guard keywords.indices.contains(row) else { return }
         keywords.remove(at: row)
-        keywordTable.reloadData()
+        reloadKeepingSelection(keywordTable)
     }
     @objc private func cancel() { dismiss() }
 
+    private func refuse(_ missing: NSView) {
+        window?.makeFirstResponder(missing)
+        NSSound.beep()
+    }
+
     @objc private func saveFilter() {
         let title = titleField.stringValue.trimmingCharacters(in: .whitespaces)
-        guard !title.isEmpty, !keywords.isEmpty else { NSSound.beep(); return }
         let contexts = contextChecks.filter { $0.1.state == .on }.map { $0.0 }
-        guard !contexts.isEmpty else { NSSound.beep(); return }
+        // Go to whatever is missing, so the beep isn't the only clue.
+        guard !title.isEmpty else { refuse(titleField); return }
+        guard !contexts.isEmpty else { refuse(contextChecks[0].1); return }
+        guard !keywords.isEmpty else { refuse(keywordField); return }
         let expiresIn = expiryOptions[expiryPopup.indexOfSelectedItem].1
         var dict: [String: Any] = [
             "id": filter.id,

@@ -261,6 +261,7 @@ final class TimelineViewController: NSViewController, NSTableViewDataSource, NST
                 as? NSTableCellView, cell.textField?.stringValue != row.text {
                 cell.textField?.stringValue = row.text
                 cell.textField?.setAccessibilityLabel(row.text)
+                cell.setAccessibilityLabel(row.text) // what VoiceOver reads for the row
                 tableView.noteHeightOfRows(withIndexesChanged: IndexSet(integer: index))
             }
         }

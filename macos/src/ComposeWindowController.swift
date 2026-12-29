@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NSTableViewDataSource,
-    NSTableViewDelegate {
+    NSTableViewDelegate, NSTextFieldDelegate {
     private let state: AppState
     private let context: ComposeContext
 
@@ -280,6 +280,7 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
             altField.setAccessibilityLabel("Alt text")
             altField.target = self
             altField.action = #selector(commitAlt)
+            altField.delegate = self // kept as it is typed; posting used to drop unconfirmed text
             let addBtn = NSButton(title: "Add…", target: self, action: #selector(addAttachment))
             addBtn.bezelStyle = .rounded
             let removeBtn = NSButton(title: "Remove", target: self, action: #selector(removeAttachment))
@@ -326,6 +327,9 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
             form.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
             form.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             form.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            // The window grows when a section opens; without this a poll pushed Post
+            // and Cancel off the bottom.
+            form.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
             buttons.leadingAnchor.constraint(equalTo: form.leadingAnchor),
             buttons.trailingAnchor.constraint(equalTo: form.trailingAnchor),
         ])
@@ -387,6 +391,7 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
         panel.allowedContentTypes = [.image, .movie, .audio]
         panel.beginSheetModal(for: window!) { [weak self] resp in
             guard resp == .OK, let self else { return }
+            let firstNew = self.attachments.count
             for url in panel.urls {
                 guard let data = try? Data(contentsOf: url) else { continue }
                 let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
@@ -395,6 +400,10 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
                                                     alt: "", data: data.base64EncodedString()))
             }
             self.attachmentTable.reloadData()
+            if self.attachments.indices.contains(firstNew) { // so alt text has somewhere to go
+                self.attachmentTable.selectRowIndexes(IndexSet(integer: firstNew),
+                                                      byExtendingSelection: false)
+            }
             self.updateCounter()
         }
     }
@@ -402,15 +411,20 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
         let row = attachmentTable.selectedRow
         guard attachments.indices.contains(row) else { return }
         attachments.remove(at: row)
-        attachmentTable.reloadData()
-        altField.stringValue = ""
+        reloadKeepingSelection(attachmentTable)
+        showAltForSelection()
         updateCounter()
     }
     @objc private func commitAlt() {
         let row = attachmentTable.selectedRow
         guard attachments.indices.contains(row) else { return }
+        guard attachments[row].alt != altField.stringValue else { return }
         attachments[row].alt = altField.stringValue
-        attachmentTable.reloadData()
+        attachmentTable.reloadData(forRowIndexes: IndexSet(integer: row),
+                                   columnIndexes: IndexSet(integer: 0))
+    }
+    func controlTextDidChange(_ notification: Notification) {
+        if notification.object as? NSTextField === altField { commitAlt() }
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { attachments.count }
@@ -425,7 +439,8 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
         }
         return cell
     }
-    func tableViewSelectionDidChange(_ notification: Notification) {
+    func tableViewSelectionDidChange(_ notification: Notification) { showAltForSelection() }
+    private func showAltForSelection() {
         let row = attachmentTable.selectedRow
         altField.stringValue = attachments.indices.contains(row) ? attachments[row].alt : ""
     }
@@ -528,7 +543,11 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
 
     private func send() {
         let text = textView.string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty || !attachments.isEmpty else { NSSound.beep(); return }
+        guard !text.isEmpty || !attachments.isEmpty else {
+            window?.makeFirstResponder(textView)
+            NSSound.beep()
+            return
+        }
 
         var draft: [String: Any] = ["text": textView.string]
         if feature("content_warning") {
@@ -544,7 +563,13 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
         if pollCheck.state == .on {
             let options = pollOptionFields.map { $0.stringValue.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
-            guard options.count >= 2 else { NSSound.beep(); return }
+            guard options.count >= 2 else { // go to the first empty choice, not just a beep
+                window?.makeFirstResponder(pollOptionFields.first {
+                    $0.stringValue.trimmingCharacters(in: .whitespaces).isEmpty
+                })
+                NSSound.beep()
+                return
+            }
             draft["poll"] = [
                 "options": options,
                 "multiple": pollMultiple.state == .on,
@@ -576,9 +601,24 @@ final class ComposeWindowController: NSWindowController, NSTextViewDelegate, NST
     }
 }
 
+/// A multi-line text box in a form: Tab moves to the next control, as it does on
+/// Windows, instead of typing a tab and trapping the keyboard (Option+Tab still types one).
+class FormTextView: NSTextView {
+    // AppKit gives the scroll view a place in the Tab order too: sometimes just before
+    // the text box, sometimes instead of it. Go on from whichever one leads out.
+    override func insertTab(_ sender: Any?) {
+        let scroll: NSView = enclosingScrollView ?? self
+        let leadsOut = scroll.nextValidKeyView.map { !$0.isDescendant(of: scroll) } ?? false
+        window?.selectKeyView(following: leadsOut ? scroll : self)
+    }
+    override func insertBacktab(_ sender: Any?) {
+        window?.selectKeyView(preceding: enclosingScrollView ?? self)
+    }
+}
+
 /// A text view that sends on Return or ⌘Return depending on the user's
 /// "Return to send" preference (⇧Return always inserts a newline).
-final class ComposeTextView: NSTextView {
+final class ComposeTextView: FormTextView {
     var enterToSend = false
     var onSend: (() -> Void)?
     var onMention: (() -> Void)?
